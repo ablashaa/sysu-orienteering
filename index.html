@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b4f30" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="中大定向" />
+  <title>中大南校 · 定向越野识图与高德导航助手</title>
+  <link rel="stylesheet" href="./leaflet.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 微信内置浏览器提示：微信会拦截跳转高德 App -->
+  <div id="wxBanner" class="wx-banner" hidden>
+    ⚠️ 微信里无法跳转高德 App：请点右上角 <b>「···」→「在浏览器打开」</b>
+  </div>
+
+  <!-- ===================== 队员查看页（通过分享链接 #r=... 打开） ===================== -->
+  <section id="shareView" class="share-view" hidden>
+    <div class="share-head" id="shareHead"></div>
+    <div class="share-actions">
+      <a id="shareBtnAmap" href="#" class="btn btn-amap btn-block">🧭 一键唤起高德 App 全程步行导航</a>
+      <label class="slider-label" style="color:#e2e8f0">
+        <input id="shareChkGps" type="checkbox" /> 从我当前位置出发
+      </label>
+    </div>
+    <div id="shareMap" class="share-map"></div>
+    <div class="share-map-tools">
+      <button id="shareBtnLocate" class="btn btn-sm btn-outline" type="button">📍 显示我的位置</button>
+      <button id="shareBtnFit" class="btn btn-sm btn-outline" type="button">全览路线</button>
+      <a id="shareBtnPlanner" class="btn btn-sm btn-outline" href="./">打开规划工具</a>
+    </div>
+    <div class="share-legs-title">🏃 分站导航（每到一站点「✓ 已到达」，再点下一站）</div>
+    <div id="shareLegs" class="legs-list share-legs"></div>
+  </section>
+
+  <!-- ===================== 规划工具（主界面） ===================== -->
+  <div id="plannerView">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">SYSU 康乐园</span>
+        <div>
+          <h1>中山大学南校园 · 定向越野识图导航助手</h1>
+          <p class="hide-mobile">上传扫描图 / PDF → 自动识别紫红点标 → 换算高德经纬度 → 个人 / 团队最优路线 → 一键导入高德导航</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label class="btn btn-primary" for="fileInput">📷 上传 / 拍照</label>
+        <input id="fileInput" type="file" accept="image/*,application/pdf" style="display: none" />
+        <button id="btnLoadDemo" class="btn btn-outline" type="button">🗺️ 示例图</button>
+        <button id="btnApiKey" class="btn btn-outline" type="button">⚙️ 设置</button>
+      </div>
+    </header>
+
+    <!-- 手机端快捷导航 -->
+    <nav class="mobile-nav" id="mobileNav">
+      <a href="#secScan">① 识别</a>
+      <a href="#secMap">② 校准</a>
+      <a href="#secPoints">③ 点位</a>
+      <a href="#secRoute">④ 路线</a>
+    </nav>
+
+    <main class="workspace">
+      <!-- 左屏：定向扫描图识别与微调 -->
+      <section class="card" id="secScan">
+        <div class="card-header">
+          <div class="card-title"><span class="step-pill">步骤 1</span>点标识别与校准锚点</div>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <button id="btnRedetect" class="btn btn-sm btn-primary" type="button">🔍 重新识别</button>
+            <button id="btnResetView" class="btn btn-sm btn-outline" type="button">居中</button>
+          </div>
+        </div>
+
+        <div class="toolbar toolbar-scroll">
+          <div class="toolbar-group" id="toolModeGroup">
+            <button class="btn btn-sm btn-active" data-tool="pan" type="button">✋ 浏览/拖动</button>
+            <button class="btn btn-sm" data-tool="toggle_kind" type="button" title="点一下打卡点，在 必打 / 选打 之间切换">⭐ 必/选切换</button>
+            <button class="btn btn-sm" data-tool="add_control" type="button">＋ 补点</button>
+            <button class="btn btn-sm" data-tool="set_start" type="button">△ 起点</button>
+            <button class="btn btn-sm" data-tool="set_finish" type="button">◎ 终点</button>
+            <button class="btn btn-sm" data-tool="delete_pt" type="button">✕ 删点</button>
+          </div>
+        </div>
+
+        <div class="toolbar toolbar-scroll">
+          <label class="slider-label">线路颜色
+            <select id="courseColorSelect">
+              <option value="auto">自动</option>
+              <option value="purple">紫红（标准）</option>
+              <option value="dark">黑色</option>
+            </select>
+          </label>
+          <div class="divider"></div>
+          <label class="slider-label">打卡圈半径
+            <input id="circleRadiusInput" type="range" min="6" max="32" value="16" />
+            <span id="circleRadiusVal">16px</span>
+          </label>
+          <div class="divider"></div>
+          <label class="slider-label">紫红阈值
+            <input id="purpleThreshInput" type="range" min="12" max="46" value="22" />
+            <span id="purpleThreshVal">22</span>
+          </label>
+          <div class="divider"></div>
+          <label class="slider-label"><input id="chkShowPurpleMask" type="checkbox" />线路层</label>
+          <label class="slider-label"><input id="chkShowRouteOnScan" type="checkbox" checked />显示路线</label>
+        </div>
+
+        <div class="canvas-viewport" id="canvasViewport">
+          <canvas id="scanCanvas"></canvas>
+          <div class="viewport-hint" id="scanHint">双指/滚轮缩放 · 拖动平移 · 拖青色 <b>A1/A2</b> 对齐地标 · 拖紫圈微调</div>
+        </div>
+      </section>
+
+      <!-- 右屏：高德地图叠图配准 -->
+      <section class="card" id="secMap">
+        <div class="card-header">
+          <div class="card-title"><span class="step-pill">步骤 2</span>高德地图叠图校准 (GCJ-02)</div>
+          <span class="calib-status" id="calibInfoText">比例尺计算中...</span>
+        </div>
+
+        <div class="toolbar toolbar-scroll">
+          <label class="slider-label">模板
+            <select id="presetSelect">
+              <option value="north_course">南校北半区</option>
+              <option value="full_campus">南校全域</option>
+            </select>
+          </label>
+          <label class="slider-label">配准
+            <select id="calibModeSelect">
+              <option value="2">2点（扫描件推荐）</option>
+              <option value="4">4点透视</option>
+            </select>
+          </label>
+          <button id="btnSaveCalib" class="btn btn-sm btn-outline" type="button">💾 保存校准</button>
+        </div>
+
+        <div class="toolbar toolbar-scroll">
+          <label class="slider-label">底图
+            <select id="tileStyleSelect">
+              <option value="street">街道图</option>
+              <option value="satellite">卫星图</option>
+            </select>
+          </label>
+          <div class="divider"></div>
+          <label class="slider-label">叠图透明度
+            <input id="overlayOpacityInput" type="range" min="0" max="85" value="42" />
+            <span id="overlayOpacityVal">42%</span>
+          </label>
+          <button id="btnFitCampus" class="btn btn-sm btn-outline" type="button">回康乐园</button>
+        </div>
+
+        <div id="amapContainer"></div>
+      </section>
+    </main>
+
+    <section class="bottom-grid">
+      <!-- 点位清单 -->
+      <div class="card" id="secPoints">
+        <div class="card-header">
+          <div class="card-title"><span class="step-pill">步骤 3</span>点位清单（<span id="ptCountBadge">0</span>）</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button id="btnAllOptional" class="btn btn-sm btn-outline" type="button">全设选打</button>
+            <button id="btnAllMandatory" class="btn btn-sm btn-outline" type="button">全设必打</button>
+            <button id="btnClearPoints" class="btn btn-sm btn-outline" type="button">清空</button>
+          </div>
+        </div>
+        <div class="points-table-wrap" id="pointsListContainer"></div>
+      </div>
+
+      <!-- 路线 -->
+      <div class="card" id="secRoute">
+        <div class="card-header">
+          <div class="card-title"><span class="step-pill">步骤 4</span>路线规划 &amp; 导入高德</div>
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <select id="routeModeSelect">
+              <option value="team">👥 团队定向（必打 + 选打分配）</option>
+              <option value="free">🏆 个人 · 自由顺序（最短）</option>
+              <option value="fixed">🔢 个人 · 按编号顺序</option>
+            </select>
+            <button id="btnRecalcRoute" class="btn btn-sm btn-primary" type="button">⚡ 算路</button>
+          </div>
+        </div>
+
+        <div class="route-body">
+          <!-- 团队模式 -->
+          <div id="teamPanel">
+            <div class="group-editor-title">
+              <span>👥 小组设置（同组的人一起跑；配速 = 每公里分钟数，越小越快）</span>
+              <button id="btnAddGroup" class="btn btn-sm btn-outline" type="button">＋ 加组</button>
+            </div>
+            <div id="groupEditor" class="group-editor"></div>
+
+            <div class="stats-bar">
+              <div class="stat-box">
+                <div class="stat-label">团队预计完赛（最慢组）</div>
+                <div class="stat-value" id="teamStatTime">--</div>
+                <div class="stat-sub" id="teamStatSlowest">--</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">点位构成</div>
+                <div class="stat-value" id="teamStatPoints" style="font-size:16px">--</div>
+                <div class="stat-sub">点打卡点可切换 必打/选打</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">距离数据源</div>
+                <div class="stat-value" style="font-size: 13px; margin-top: 6px;" id="teamStatSource">待计算</div>
+                <div class="stat-sub" id="teamStatAlgo">--</div>
+              </div>
+            </div>
+            <div id="shareHostWarn" class="warn-box" hidden>
+              当前是本机地址（localhost），分享出去的链接队友打不开。部署到 GitHub Pages 后再分享即可。
+            </div>
+            <div id="teamResults" class="team-results"></div>
+          </div>
+
+          <!-- 个人模式 -->
+          <div id="singlePanel" hidden>
+            <div class="stats-bar">
+              <div class="stat-box">
+                <div class="stat-label">预计总步行路程</div>
+                <div class="stat-value" id="statTotalDist">0 m</div>
+                <div class="stat-sub" id="statSavingText">--</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">预计用时</div>
+                <div class="stat-value" id="statEstTime">0 分钟</div>
+                <div class="stat-sub">按 6'00"/km 测算</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">距离数据源</div>
+                <div class="stat-value" style="font-size: 13px; margin-top: 6px;" id="statMatrixSource">待计算</div>
+                <div class="stat-sub">GCJ-02 坐标系</div>
+              </div>
+            </div>
+
+            <div class="amap-export-box">
+              <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+                <strong style="font-size: 14px; color: #93c5fd;">🚀 导入高德地图 App</strong>
+                <label class="slider-label" style="color: #e2e8f0;">
+                  <input id="chkUseLiveGpsOrigin" type="checkbox" />从手机当前位置出发
+                </label>
+              </div>
+              <div class="export-actions">
+                <a id="btnOpenAmapWalk" href="#" class="btn btn-amap">🧭 高德全程步行导航</a>
+                <a id="btnOpenAmapMarkers" href="#" target="_blank" rel="noopener" class="btn btn-outline">📍 高德查看全部点</a>
+                <button id="btnShareSingle" class="btn btn-outline" type="button">📤 分享</button>
+                <button id="btnCopyUri" class="btn btn-outline" type="button">📋 复制链接</button>
+                <button id="btnDownloadKml" class="btn btn-outline" type="button">⬇️ KML</button>
+                <button id="btnCopyCsv" class="btn btn-outline" type="button">📊 CSV</button>
+              </div>
+              <input id="amapUriPreview" class="uri-preview" type="text" readonly />
+            </div>
+
+            <div>
+              <div style="font-size: 12px; color: var(--muted); margin-bottom: 6px;">🏃 <b>分站导航</b>（每跑完一站点下一站）：</div>
+              <div class="legs-list" id="legsListContainer"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal-backdrop" id="apiKeyModal">
+    <div class="modal-card">
+      <h3 style="font-size: 16px;">高德 Web 服务 Key（可选）</h3>
+      <p style="font-size: 12px; color: var(--muted);">
+        不填也能正常用（默认用 OpenStreetMap 步行路网计算距离；拉起高德 App 不需要 Key）。<br />
+        填了高德「Web服务」Key 以后，会优先用高德官方步行路网计算距离。
+      </p>
+      <input id="amapKeyInput" type="text" placeholder="高德开放平台 Web服务 Key（可留空）" />
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button id="btnCloseModal" class="btn btn-outline" type="button">取消</button>
+        <button id="btnSaveApiKey" class="btn btn-primary" type="button">保存并重算</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 二维码弹窗 -->
+  <div class="modal-backdrop" id="qrModal">
+    <div class="modal-card" style="align-items:center;text-align:center">
+      <h3 style="font-size: 16px;" id="qrTitle">扫码打开路线</h3>
+      <img id="qrImg" alt="二维码" style="width:260px;height:260px;background:#fff;border-radius:8px;image-rendering:pixelated" />
+      <p style="font-size: 12px; color: var(--muted);">用手机<b>浏览器或相机</b>扫码（不要用微信扫，微信会拦截跳转高德）</p>
+      <div style="display:flex;gap:8px">
+        <button id="qrCopy" class="btn btn-outline" type="button">复制链接</button>
+        <button id="qrClose" class="btn btn-primary" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./leaflet.js"></script>
+  <script src="./pdf.min.js"></script>
+  <script src="./qrcode.min.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
