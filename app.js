@@ -4,6 +4,8 @@
 import {
   SYSU_SOUTH_CENTER,
   SYSU_CALIBRATION_PRESETS,
+  SYSU_LANDMARKS,
+  landmarkById,
   generateDemoSysuMapCanvas,
 } from './sysu-presets.js';
 import {
@@ -632,6 +634,11 @@ function rebuildAnchorMarkers() {
       const ll = e.target.getLatLng();
       a.lng = ll.lng;
       a.lat = ll.lat;
+      if (a.landmark !== 'custom') {
+        a.landmark = 'custom';
+        a.label = `${a.id} 自定义位置`;
+        renderAnchorSelects();
+      }
       onCalibrationChanged(false);
     });
     m.on('dragend', () => onCalibrationChanged(true));
@@ -1133,16 +1140,19 @@ function applyPreset(presetId) {
   }
   state.anchors = preset.anchors.map((a) => {
     const s = saved && saved.find((x) => x.id === a.id);
-    const src = s || a;
+    const lmId = s ? s.landmark || 'custom' : a.landmark;
+    const lm = landmarkById(lmId);
     return {
       id: a.id,
-      label: a.label,
-      x: src.normX * (state.img ? state.img.width : 1000),
-      y: src.normY * (state.img ? state.img.height : 1000),
-      lng: src.lng,
-      lat: src.lat,
+      landmark: lm ? lmId : 'custom',
+      label: lm ? `${a.id} ${lm.name}` : `${a.id} 自定义位置`,
+      x: (s ? s.normX : a.normX) * (state.img ? state.img.width : 1000),
+      y: (s ? s.normY : a.normY) * (state.img ? state.img.height : 1000),
+      lng: lm ? lm.lng : s.lng,
+      lat: lm ? lm.lat : s.lat,
     };
   });
+  renderAnchorSelects();
   rebuildAnchorMarkers();
   onCalibrationChanged(true);
   if (map) {
@@ -1257,13 +1267,48 @@ $('chkShowRouteOnScan').addEventListener('change', drawScan);
 
 $('presetSelect').addEventListener('change', (e) => applyPreset(e.target.value));
 $('calibModeSelect').addEventListener('change', () => {
+  renderAnchorSelects();
   rebuildAnchorMarkers();
   onCalibrationChanged(true);
+});
+
+/** 锚点地标下拉：选定地标后右侧高德坐标自动就位，只需在左侧定向图上拖到同一地标中心 */
+function renderAnchorSelects() {
+  const box = $('anchorSelects');
+  if (!box) return;
+  box.innerHTML = activeAnchors()
+    .map(
+      (a, i) => `<label class="slider-label"><b style="color:#06b6d4">${a.id}</b>
+        <select data-ai="${i}">${SYSU_LANDMARKS.map(
+          (l) => `<option value="${l.id}" ${a.landmark === l.id ? 'selected' : ''}>${l.name}</option>`
+        ).join('')}<option value="custom" ${a.landmark === 'custom' ? 'selected' : ''}>自定义（在高德图上拖）</option></select></label>`
+    )
+    .join('');
+}
+$('anchorSelects').addEventListener('change', (e) => {
+  const i = Number(e.target.dataset.ai);
+  const a = state.anchors[i];
+  if (!a) return;
+  a.landmark = e.target.value;
+  const lm = landmarkById(a.landmark);
+  if (lm) {
+    a.lng = lm.lng;
+    a.lat = lm.lat;
+    a.label = `${a.id} ${lm.name}`;
+    toast(`把左边的 ${a.id} 拖到定向图上「${lm.name}」的位置`, 3500);
+  } else {
+    a.label = `${a.id} 自定义位置`;
+    toast(`在右边高德图上把 ${a.id} 拖到实际位置`, 3000);
+  }
+  rebuildAnchorMarkers();
+  onCalibrationChanged(true);
+  if (map && lm) map.panTo([lm.lat, lm.lng]);
 });
 $('btnSaveCalib').addEventListener('click', () => {
   if (!state.img) return toast('请先加载地图');
   const data = state.anchors.map((a) => ({
     id: a.id,
+    landmark: a.landmark,
     normX: a.x / state.img.width,
     normY: a.y / state.img.height,
     lng: a.lng,

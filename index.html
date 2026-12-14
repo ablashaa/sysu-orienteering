@@ -123,8 +123,9 @@
         <div class="toolbar toolbar-scroll">
           <label class="slider-label">模板
             <select id="presetSelect">
-              <option value="north_course">南校北半区</option>
-              <option value="full_campus">南校全域</option>
+              <option value="east_part">东区（田径场/游泳池）</option>
+              <option value="full_campus">南校园全图</option>
+              <option value="north_course">北半区（示例图）</option>
             </select>
           </label>
           <label class="slider-label">配准
@@ -134,6 +135,12 @@
             </select>
           </label>
           <button id="btnSaveCalib" class="btn btn-sm btn-outline" type="button">💾 保存校准</button>
+          <a class="btn btn-sm btn-outline" href="./campus_map.jpg" target="_blank" rel="noopener" title="学校官方平面图，带楼号和楼名，方便辨认地标">📖 校园平面图</a>
+        </div>
+
+        <div class="toolbar toolbar-scroll">
+          <span class="slider-label">锚点对应地标：</span>
+          <div class="toolbar-group" id="anchorSelects"></div>
         </div>
 
         <div class="toolbar toolbar-scroll">

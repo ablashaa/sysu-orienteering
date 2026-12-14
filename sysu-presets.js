@@ -17,85 +17,56 @@ export const SYSU_BOUNDS = {
 };
 
 /**
- * 常用地图裁切范围校准预设
- * normX, normY 为校准点在图片上的初始归一化位置 (0~1)，可在界面拖拽微调并持久化保存到 localStorage
- * lng, lat 为高德地图原生 GCJ-02 坐标 (dev=0 零偏移)
+ * 南校园精确地标库（GCJ-02，可直接用于高德）
+ * 来源：OpenStreetMap 要素几何（WGS-84 → GCJ-02）并在高德卫星图上逐个目视核对，误差约 3~5 m。
+ * 选「形状中心」作为地标：在定向图上拖到跑道椭圆 / 屋顶 / 泳池的正中心最容易对准。
+ */
+export const SYSU_LANDMARKS = [
+  { id: 'east_track', name: '东区田径场（跑道中心）', lng: 113.301324, lat: 23.095184 },
+  { id: 'west_track', name: '西大球场（跑道中心）', lng: 113.295423, lat: 23.095243 },
+  { id: 'gym', name: '新体育馆 369（屋顶中心）', lng: 113.302129, lat: 23.100967 },
+  { id: 'pool', name: '游泳池 315（两池中间）', lng: 113.302204, lat: 23.098026 },
+  { id: 'lake_east', name: '园东湖（湖心）', lng: 113.303066, lat: 23.096068 },
+  { id: 'lake_song', name: '松园湖（湖心）', lng: 113.300614, lat: 23.100064 },
+  { id: 'lake_north', name: '园北湖（湖心）', lng: 113.2995, lat: 23.10193 },
+];
+
+export const landmarkById = (id) => SYSU_LANDMARKS.find((l) => l.id === id);
+
+/**
+ * 地图版式预设：每个锚点对应一个地标（landmark），normX/normY 是它在扫描图上的大致初始位置（0~1），
+ * 上传后只需在左边把 A1/A2 拖到该地标在定向图上的中心即可，右边高德上的坐标已经是精确值。
+ * A3/A4 仅 4 点透视模式使用。
  */
 export const SYSU_CALIBRATION_PRESETS = {
-  north_course: {
-    id: 'north_course',
-    name: '南校北半区（定向课常用：A1北门水池 — A2东区游泳池 对角线）',
+  east_part: {
+    id: 'east_part',
+    name: '东区（东区田径场 / 游泳池 / 园东湖）',
     anchors: [
-      {
-        id: 'A1',
-        label: 'A1 北门广场水池西南角',
-        normX: 0.376,
-        normY: 0.296,
-        lng: 113.29952,
-        lat: 23.10282,
-      },
-      {
-        id: 'A2',
-        label: 'A2 东区双游泳池东南角',
-        normX: 0.685,
-        normY: 0.805,
-        lng: 113.30232,
-        lat: 23.09835,
-      },
-      {
-        id: 'A3',
-        label: 'A3 东区球场东北外角',
-        normX: 0.675,
-        normY: 0.304,
-        lng: 113.30295,
-        lat: 23.10255,
-      },
-      {
-        id: 'A4',
-        label: 'A4 逸仙大道中段西侧（怀士堂北）',
-        normX: 0.312,
-        normY: 0.815,
-        lng: 113.29795,
-        lat: 23.09878,
-      },
+      { id: 'A1', landmark: 'east_track', normX: 0.634, normY: 0.64 },
+      { id: 'A2', landmark: 'pool', normX: 0.8, normY: 0.31 },
+      { id: 'A3', landmark: 'lake_east', normX: 0.85, normY: 0.55 },
+      { id: 'A4', landmark: 'gym', normX: 0.82, normY: 0.15 },
     ],
   },
   full_campus: {
     id: 'full_campus',
-    name: '中大南校园全图（A1北门牌坊 — A2正南门 南北中轴对角线）',
+    name: '南校园全图（西大球场 / 新体育馆）',
     anchors: [
-      {
-        id: 'A1',
-        label: 'A1 北门牌坊广场中心',
-        normX: 0.56,
-        normY: 0.19,
-        lng: 113.29965,
-        lat: 23.10307,
-      },
-      {
-        id: 'A2',
-        label: 'A2 南校园正南门（新港西路）',
-        normX: 0.36,
-        normY: 0.93,
-        lng: 113.29528,
-        lat: 23.09168,
-      },
-      {
-        id: 'A3',
-        label: 'A3 东区球场东北角',
-        normX: 0.84,
-        normY: 0.24,
-        lng: 113.30295,
-        lat: 23.10255,
-      },
-      {
-        id: 'A4',
-        label: 'A4 英东体育场东侧跑道外沿',
-        normX: 0.83,
-        normY: 0.63,
-        lng: 113.30055,
-        lat: 23.09545,
-      },
+      { id: 'A1', landmark: 'west_track', normX: 0.41, normY: 0.67 },
+      { id: 'A2', landmark: 'gym', normX: 0.78, normY: 0.24 },
+      { id: 'A3', landmark: 'east_track', normX: 0.74, normY: 0.67 },
+      { id: 'A4', landmark: 'lake_north', normX: 0.63, normY: 0.13 },
+    ],
+  },
+  north_course: {
+    id: 'north_course',
+    name: '北半区（园北湖 / 游泳池）',
+    anchors: [
+      { id: 'A1', landmark: 'lake_north', normX: 0.391, normY: 0.276 },
+      { id: 'A2', landmark: 'pool', normX: 0.648, normY: 0.765 },
+      { id: 'A3', landmark: 'gym', normX: 0.675, normY: 0.304 },
+      { id: 'A4', landmark: 'lake_song', normX: 0.312, normY: 0.815 },
     ],
   },
 };
